@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Navegação por Voz - Escolar</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: white; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+        .container { width: 90%; max-width: 400px; text-align: center; background: #1e293b; padding: 30px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        
+        .mic-btn { background: #3b82f6; border: none; width: 100px; height: 100px; border-radius: 50%; cursor: pointer; margin-bottom: 20px; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; font-size: 40px; box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
+        .mic-btn.listening { background: #ef4444; animation: pulse 1.5s infinite; }
+        
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        
+        h2 { margin: 0 0 10px 0; font-size: 1.5rem; }
+        p { color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px; }
+        #output { background: #0f172a; padding: 15px; border-radius: 12px; min-height: 50px; color: #3b82f6; font-weight: bold; border: 1px solid #334155; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Navegador por Voz</h2>
+    <p>Clique no botão e diga o endereço de destino</p>
+    
+    <button id="mic-btn" class="mic-btn">🎤</button>
+    
+    <div id="output">Aguardando comando...</div>
+</div>
+
+<script>
+    const micBtn = document.getElementById('mic-btn');
+    const output = document.getElementById('output');
+    
+    // URL que você forneceu para salvar o log no Drive
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz0ukoHLnLP7PuUtkaD8f-Ba9m2NwpGdz0RW65u5kiuyzxRrZUI8ZLIRZFJfooiGlSz/exec";
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+        output.innerText = "Erro: Seu navegador não suporta reconhecimento de voz.";
+    } else {
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'pt-BR';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        micBtn.onclick = () => {
+            recognition.start();
+        };
+
+        recognition.onstart = () => {
+            micBtn.classList.add('listening');
+            output.innerText = "Ouvindo... fale o endereço.";
+        };
+
+        recognition.onresult = async (event) => {
+            micBtn.classList.remove('listening');
+            const endereco = event.results[0][0].transcript;
+            output.innerText = "Entendi: " + endereco;
+
+            // --- NOVO: Envio para o Google Apps Script ---
+            try {
+                fetch(SCRIPT_URL, {
+                    method: "POST",
+                    mode: "no-cors",
+                    body: JSON.stringify({ endereco: endereco })
+                });
+            } catch (e) {
+                console.log("Erro ao salvar log no Drive");
+            }
+            // ----------------------------------------------
+
+            // Criar o link para o Google Maps
+            const urlMaps = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(endereco)}&travelmode=driving`;
+            
+            setTimeout(() => {
+                window.location.href = urlMaps;
+            }, 1500);
+        };
+
+        recognition.onerror = (event) => {
+            micBtn.classList.remove('listening');
+            output.innerText = "Erro no reconhecimento: " + event.error;
+        };
+
+        recognition.onnomatch = () => {
+            micBtn.classList.remove('listening');
+            output.innerText = "Não consegui entender o endereço.";
+        };
+    }
+</script>
+</body>
+</html>
